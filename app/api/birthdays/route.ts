@@ -6,7 +6,7 @@ import { addBirthday, clean, validateBirthday } from '@/lib/trustee-store'
 export const dynamic = 'force-dynamic'
 
 // Brothers send in their own birthday. The entry lands in the Trustees' list
-// marked unreviewed; nothing here can read the list back, and nothing is shown
+// tagged as sent in by the brother; nothing here can read the list back, and nothing is shown
 // on the public site.
 
 export async function POST(request: Request) {

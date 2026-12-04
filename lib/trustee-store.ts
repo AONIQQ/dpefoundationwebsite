@@ -5,7 +5,7 @@ import { sql, writesPaused } from '@/lib/data-store'
 // Two tables, created on first use (see db/trustee_birthdays.sql for the same
 // statements). Nothing here is reachable from the public site except
 // addBirthday() with source 'brother', which the open submission form uses to
-// drop an unreviewed entry in. Reading is only done by routes that check a
+// add an entry tagged as sent in by the brother. Reading is only done by routes that check a
 // trustee or admin session first.
 
 export interface Birthday {
@@ -20,7 +20,6 @@ export interface Birthday {
   email: string | null
   notes: string | null
   source: 'trustee' | 'brother'
-  reviewed: boolean
 }
 
 export type BirthdayInput = Pick<Birthday, 'full_name' | 'line_info' | 'birth_month' | 'birth_day' | 'birth_year' | 'email' | 'notes'>
@@ -85,10 +84,31 @@ export async function addBirthday(values: BirthdayInput, source: 'trustee' | 'br
   writable()
   await ensureSchema()
   const db = sql()
-  await db`insert into trustee_birthdays ${db({ ...values, source, reviewed: source === 'trustee' })}`
+  await db`insert into trustee_birthdays ${db({ ...values, source, reviewed: true })}`
 }
 
-export async function updateBirthday(id: number, values: Partial<BirthdayInput> & { reviewed?: boolean }): Promise<number> {
+/** Bulk add from a CSV upload. Skips anyone already listed with the same name and birthday. */
+export async function addBirthdays(entries: BirthdayInput[]): Promise<{ added: number; skipped: number }> {
+  writable()
+  await ensureSchema()
+  const db = sql()
+  return db.begin(async (tx) => {
+    const existing = await tx`select lower(full_name) as n, birth_month as m, birth_day as d from trustee_birthdays`
+    const seen = new Set(Array.from(existing, (r) => `${r.n}|${r.m}|${r.d}`))
+    let added = 0
+    let skipped = 0
+    for (const e of entries) {
+      const key = `${e.full_name.toLowerCase()}|${e.birth_month}|${e.birth_day}`
+      if (seen.has(key)) { skipped++; continue }
+      seen.add(key)
+      await tx`insert into trustee_birthdays ${tx({ ...e, source: 'trustee', reviewed: true })}`
+      added++
+    }
+    return { added, skipped }
+  })
+}
+
+export async function updateBirthday(id: number, values: Partial<BirthdayInput>): Promise<number> {
   writable()
   await ensureSchema()
   const db = sql()

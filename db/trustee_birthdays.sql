@@ -4,8 +4,8 @@
 -- to be run by hand. Kept here as the record of the schema. Idempotent.
 --
 -- Only server routes that check a trustee or admin session read these tables:
---   /api/trustees/*   list / add / edit / approve / delete, set password (admin)
---   POST /api/birthdays  brothers send in their own birthday (unreviewed)
+--   /api/trustees/*   list / add / CSV import / edit / delete, set password (admin)
+--   POST /api/birthdays  brothers send in their own birthday (source = brother)
 
 CREATE TABLE IF NOT EXISTS trustee_birthdays (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS trustee_birthdays (
   email       text CHECK (email IS NULL OR char_length(email) <= 320),
   notes       text CHECK (notes IS NULL OR char_length(notes) <= 2000),
   source      text NOT NULL DEFAULT 'trustee' CHECK (source IN ('trustee', 'brother')),
-  reviewed    boolean NOT NULL DEFAULT true
+  reviewed    boolean NOT NULL DEFAULT true   -- unused; every entry goes straight onto the list
 );
 
 -- password_hash: PBKDF2-SHA256 hash of the trustees' shared password, set by
