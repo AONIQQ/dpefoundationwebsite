@@ -23,6 +23,7 @@ export default function AdminTrustees() {
   const [passwordSet, setPasswordSet] = useState<boolean | null>(null)
   const [newPassword, setNewPassword] = useState('')
   const [isWorking, setIsWorking] = useState(false)
+  const [changing, setChanging] = useState(false)
 
   const onUnauthorized = useCallback(() => router.push('/admin/login'), [router])
 
@@ -39,7 +40,6 @@ export default function AdminTrustees() {
   const savePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     if (newPassword.length < MIN_PASSWORD) return toast.error(`Use at least ${MIN_PASSWORD} characters.`)
-    if (passwordSet && !window.confirm('Change the trustee password? Every trustee who is signed in will be signed out.')) return
     setIsWorking(true)
     try {
       const response = await fetch('/api/trustees/password', {
@@ -52,6 +52,7 @@ export default function AdminTrustees() {
       if (!response.ok) return toast.error(result.error || 'Could not save the password.')
       setNewPassword('')
       setPasswordSet(true)
+      setChanging(false)
       toast.success('Trustee password saved.')
     } catch {
       toast.error('Could not save the password. Please try again.')
@@ -80,25 +81,43 @@ export default function AdminTrustees() {
       <main className="container mx-auto px-4 py-8 max-w-5xl space-y-8">
         <h1 className="text-3xl font-bold text-black">Trustees</h1>
 
-        <form onSubmit={savePassword} className={`p-6 ${CARD_CLASS}`}>
-          <h2 className="text-xl font-semibold text-[#b08d28] mb-1">Trustee password</h2>
-          <p className="text-sm text-gray-700 mb-4">
-            {passwordSet === false
-              ? 'No trustee password yet. Set one so the trustees can sign in at dpefoundation.org/trustees.'
-              : 'Trustees sign in at dpefoundation.org/trustees with this shared password. Changing it signs everyone out.'}
-          </p>
-          <div className="flex flex-wrap gap-3 items-end">
-            <div className="flex-1 min-w-[16rem]">
-              <Label htmlFor="new-password" className="text-sm font-semibold text-black mb-1 block">
-                {passwordSet ? 'New password' : 'Password'} (at least {MIN_PASSWORD} characters)
-              </Label>
-              <Input id="new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" className={FIELD_CLASS} />
+        <div className={`p-6 ${CARD_CLASS}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold text-[#b08d28]">Trustee password</h2>
+              <p className="text-sm text-gray-700">
+                {passwordSet === false
+                  ? 'Not set yet. Trustees cannot sign in at dpefoundation.org/trustees until you set one.'
+                  : 'Trustees sign in at dpefoundation.org/trustees with one shared password.'}
+              </p>
             </div>
-            <Button type="submit" disabled={isWorking || !newPassword} className={GOLD_BUTTON}>
-              {passwordSet ? 'Change password' : 'Set password'}
-            </Button>
+            {passwordSet && !changing && (
+              <Button type="button" variant="outline" onClick={() => setChanging(true)} className="rounded-full">
+                Change password
+              </Button>
+            )}
           </div>
-        </form>
+
+          {passwordSet !== null && (!passwordSet || changing) && (
+            <form onSubmit={savePassword} className="flex flex-wrap gap-3 items-end mt-4">
+              <div className="flex-1 min-w-[16rem]">
+                <Label htmlFor="new-password" className="text-sm font-semibold text-black mb-1 block">
+                  {passwordSet ? 'New password' : 'Password'} (at least {MIN_PASSWORD} characters)
+                </Label>
+                <Input id="new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" className={FIELD_CLASS} autoFocus={changing} />
+                {passwordSet && <p className="text-xs text-gray-600 mt-1">Saving signs out every trustee who is signed in.</p>}
+              </div>
+              {changing && (
+                <Button type="button" variant="outline" onClick={() => { setChanging(false); setNewPassword('') }} className="rounded-full">
+                  Cancel
+                </Button>
+              )}
+              <Button type="submit" disabled={isWorking || !newPassword} className={GOLD_BUTTON}>
+                {passwordSet ? 'Save new password' : 'Set password'}
+              </Button>
+            </form>
+          )}
+        </div>
 
         <BirthdayManager onUnauthorized={onUnauthorized} />
       </main>
